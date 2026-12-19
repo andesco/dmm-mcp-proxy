@@ -2,7 +2,7 @@ import { bindings, defineConfig, type CloudflareConfig } from "cf/config";
 
 /**
  * Generic template. Your deployment lives in the gitignored
- * cloudflare.personal.config.ts:  cf deploy --mode personal --secrets-file .env.secrets
+ * cloudflare.personal.config.ts:  cf deploy --mode personal
  */
 const template: CloudflareConfig = {
 	worker: {

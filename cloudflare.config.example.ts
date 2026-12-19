@@ -1,8 +1,8 @@
 import { bindings, defineConfig } from "cf/config";
 
 // Copy to cloudflare.personal.config.ts (gitignored). Deploy with:
-//   cf deploy --mode personal --secrets-file .env.secrets
-// .env.secrets (gitignored): MCP_TOKEN, DMM_API_KEY and the debrid keys you want (TB_KEY, RD_KEY, AD_KEY).
+//   cf deploy --mode personal --secrets-file <file>
+// Secrets: MCP_TOKEN, DMM_API_KEY and the debrid keys you want (TB_KEY, RD_KEY, AD_KEY).
 export default defineConfig({
 	accountId: "<your Cloudflare account ID>",
 	worker: {
