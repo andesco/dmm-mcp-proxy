@@ -5,11 +5,9 @@ A single-key front door for the [Debrid Media Manager MCP server](https://github
 > [!IMPORTANT]
 > DMM's MCP server is for DMM sponsors and needs your DMM API key from [gatekeeper](https://gatekeeper.debridmediamanager.com).
 
-## For Agents
+Setup uses the [Cloudflare CLI](https://developers.cloudflare.com/) (`cf`). Replace `<…>` placeholders and never commit secrets.
 
-Everything below is a shell command for the [Cloudflare CLI](https://developers.cloudflare.com/) (`cf`). Do not use the dashboard. Replace `<…>` placeholders and never print or commit secrets.
-
-### Files
+## Files
 
 | File | Tracked | Purpose |
 | --- | :-: | --- |
@@ -18,7 +16,7 @@ Everything below is a shell command for the [Cloudflare CLI](https://developers.
 | `cloudflare.personal.config.ts` | no | your account and domain (gitignored) |
 | `.env.secrets` | no | your secret values (gitignored) |
 
-### Deploy
+## Deploy
 
 1. `cp cloudflare.config.example.ts cloudflare.personal.config.ts` and set `accountId` and `domains`.
 2. Write `.env.secrets`:
@@ -34,7 +32,7 @@ Everything below is a shell command for the [Cloudflare CLI](https://developers.
 
 Without `--mode` the template deploys to `workers.dev` with no custom domain: `cf deploy --secrets-file .env.secrets`.
 
-### Zone Rules
+## Zone Rules
 
 Run both once per zone. Write each rules array to a file and pass it with `@file`.
 
@@ -64,7 +62,7 @@ cf rulesets entrypoint update http_ratelimit -z <zone> --name default --descript
 
 Both calls replace the zone's rules for that phase. Run `cf rulesets entrypoint get <phase> -z <zone>` first and merge any rules already there.
 
-### Connect
+## Connect
 
 Endpoint: `POST https://<your.domain>/mcp` (Streamable HTTP, no sessions)
 
@@ -74,7 +72,7 @@ claude mcp add --transport http dmm https://<your.domain>/mcp --header "Authoriz
 
 `GET /` and `GET /llms.txt` are public and describe the endpoint. The token also works as an `x-api-key` header and as HTTP Basic auth (`user:password` as the token). Every DMM tool is passed through, including add and delete.
 
-### Verify
+## Verify
 
 ```
 curl -s https://<your.domain>/                                    # public discovery JSON
