@@ -30,11 +30,11 @@ Setup uses the [Cloudflare CLI](https://developers.cloudflare.com/) (`cf`). Repl
    `RD_KEY` and `AD_KEY` are optional. Add `bindings.secret()` entries to the config for every secret you use.
 3. `cf deploy --mode personal --secrets-file .env.secrets`
 
-Without `--mode` the template deploys to `workers.dev` with no custom domain: `cf deploy --secrets-file .env.secrets`.
+Without `--mode` the template deploys a Worker named `dmmmcp` to `workers.dev` with no custom domain: `cf deploy --secrets-file .env.secrets`. Its address is `https://dmmmcp.<username>.workers.dev`.
 
 ## Zone Rules
 
-Run both once per zone. Write each rules array to a file and pass it with `@file`.
+Run both once per zone. They apply only to a custom domain on your own zone, not to `workers.dev`. Write each rules array to a file and pass it with `@file`.
 
 **Browser Integrity Check:** it can ban non-browser MCP clients with `403` and error `1010`. Skip it for the endpoint:
 
@@ -64,19 +64,19 @@ Both calls replace the zone's rules for that phase. Run `cf rulesets entrypoint 
 
 ## Connect
 
-Endpoint: `POST https://<your.domain>/mcp` (Streamable HTTP, no sessions)
+Endpoint: `POST https://dmmmcp.<username>.workers.dev/mcp` (Streamable HTTP, no sessions)
 
 ```
-claude mcp add --transport http dmm https://<your.domain>/mcp --header "Authorization: Bearer $MCP_TOKEN"
+claude mcp add --transport http dmm https://dmmmcp.<username>.workers.dev/mcp --header "Authorization: Bearer $MCP_TOKEN"
 ```
 
-`GET /` and `GET /llms.txt` are public and describe the endpoint. The token also works as an `x-api-key` header and as HTTP Basic auth (`user:password` as the token). Every DMM tool is passed through, including add and delete.
+Use your custom domain instead of `dmmmcp.<username>.workers.dev` if you set one. `GET /` and `GET /llms.txt` are public and describe the endpoint. The token also works as an `x-api-key` header and as HTTP Basic auth (`user:password` as the token). Every DMM tool is passed through, including add and delete.
 
 ## Verify
 
 ```
-curl -s https://<your.domain>/                                    # public discovery JSON
-curl -s -X POST https://<your.domain>/mcp -H "Authorization: Bearer $MCP_TOKEN" \
+curl -s https://dmmmcp.<username>.workers.dev/                                    # public discovery JSON
+curl -s -X POST https://dmmmcp.<username>.workers.dev/mcp -H "Authorization: Bearer $MCP_TOKEN" \
   -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'             # 8 tools
 ```

@@ -6,7 +6,7 @@ import { bindings, defineConfig, type CloudflareConfig } from "cf/config";
  */
 const template: CloudflareConfig = {
 	worker: {
-		name: "dmm-mcp-proxy",
+		name: "dmmmcp",
 		compatibilityDate: "2026-07-24",
 		entrypoint: "./src/index.ts",
 		workersDev: true,

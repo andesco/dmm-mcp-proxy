@@ -6,7 +6,7 @@ import { bindings, defineConfig } from "cf/config";
 export default defineConfig({
 	accountId: "<your Cloudflare account ID>",
 	worker: {
-		name: "dmm-mcp-proxy",
+		name: "dmmmcp",
 		compatibilityDate: "2026-07-24",
 		entrypoint: "./src/index.ts",
 		workersDev: false,
