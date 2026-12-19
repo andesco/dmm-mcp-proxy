@@ -13,7 +13,6 @@ export default defineConfig({
 		domains: ["<your.domain.example>"],
 		observability: { enabled: true },
 		env: {
-			// BLOCKED_TOOLS: bindings.text("delete_torrent"), // optional deny list
 			MCP_TOKEN: bindings.secret(),
 			DMM_API_KEY: bindings.secret(),
 			TB_KEY: bindings.secret(),

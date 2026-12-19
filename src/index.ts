@@ -8,8 +8,6 @@ interface Env {
 	TB_KEY?: string
 	RD_KEY?: string
 	AD_KEY?: string
-	/** Optional comma separated tool names this proxy refuses. Empty by default: every DMM tool passes through. */
-	BLOCKED_TOOLS?: string
 }
 
 const UPSTREAM = 'https://debridmediamanager.com/api/mcp'
@@ -40,20 +38,6 @@ export default {
 		}
 
 		const body = request.method === 'POST' ? await request.text() : undefined
-
-		const blocked = new Set((env.BLOCKED_TOOLS ?? '').split(',').map(name => name.trim()).filter(Boolean))
-		if (body && blocked.size) {
-			try {
-				const message = JSON.parse(body) as { id?: unknown; method?: string; params?: { name?: string } }
-				if (message.method === 'tools/call' && message.params?.name && blocked.has(message.params.name)) {
-					return json({
-						jsonrpc: '2.0',
-						id: message.id ?? null,
-						result: { isError: true, content: [{ type: 'text', text: `${message.params.name} is disabled on this proxy.` }] },
-					})
-				}
-			} catch { /* not JSON: let DMM answer */ }
-		}
 
 		const headers = new Headers({
 			'content-type': request.headers.get('content-type') ?? 'application/json',
