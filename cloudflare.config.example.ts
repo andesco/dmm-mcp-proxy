@@ -12,5 +12,7 @@ export default defineConfig({
 		workersDev: false,
 		domains: ["<your.domain.example>"],
 		observability: { enabled: true },
+		// For OAuth through Cloudflare Access (see the README):
+		// env: { ACCESS_TEAM_DOMAIN: bindings.text("<team>.cloudflareaccess.com"), ACCESS_AUD: bindings.text("<aud>") },
 	},
 });

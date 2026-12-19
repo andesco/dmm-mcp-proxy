@@ -37,6 +37,26 @@ cf workers secrets update TB_KEY --worker dmmmcp --type secret_text --text "$TB_
 
 `MCP_TOKEN` is a long random token that clients send. `RD_KEY` and `AD_KEY` are optional. Secrets survive later deploys. The Worker answers `503` until `MCP_TOKEN` and `DMM_API_KEY` are set.
 
+## OAuth With Cloudflare Access
+
+Some clients, such as ChatGPT connectors, accept only OAuth. Cloudflare Access can run the OAuth flow for a second hostname with [Managed OAuth](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/managed-oauth/), so the Worker needs no OAuth code of its own. The original hostname keeps working with the static token.
+
+1. Add a second hostname to `domains` in your personal config and deploy.
+2. Create the Access application. Save this as `app.json`, then run `cf zero-trust access applications create --body "$(cat app.json)"`:
+
+   ```json
+   {"type":"self_hosted","name":"dmm-mcp OAuth","domain":"<oauth.your.domain>","self_hosted_domains":["<oauth.your.domain>"],
+    "destinations":[{"type":"public","uri":"<oauth.your.domain>"}],"session_duration":"24h",
+    "policies":[{"id":"<access policy id>","precedence":1}],
+    "oauth_configuration":{"enabled":true,"dynamic_client_registration":{"enabled":true,
+      "allowed_uris":["https://chatgpt.com/connector/oauth/*","https://chatgpt.com/connector_platform_oauth_redirect"]}}}
+   ```
+
+   Find policy ids with `cf zero-trust access policies list`.
+3. Add two plain variables to the config. They are not secrets: `ACCESS_TEAM_DOMAIN` (`<team>.cloudflareaccess.com`) and `ACCESS_AUD` (the `aud` returned in step 2). Deploy again.
+
+The Worker accepts a request on either hostname when it carries the static token or a valid `Cf-Access-Jwt-Assertion` signed by your Access team. Point the connector at `https://<oauth.your.domain>/mcp`.
+
 ## Zone Rules
 
 Run both once per zone. They apply only to a custom domain on your own zone, not to `workers.dev`. Write each rules array to a file and pass it with `@file`.

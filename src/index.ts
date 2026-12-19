@@ -8,6 +8,10 @@ interface Env {
 	TB_KEY?: string
 	RD_KEY?: string
 	AD_KEY?: string
+	/** Cloudflare Access team domain, e.g. myteam.cloudflareaccess.com (plain variable). */
+	ACCESS_TEAM_DOMAIN?: string
+	/** Audience tag of the Access application that fronts the OAuth hostname (plain variable). */
+	ACCESS_AUD?: string
 }
 
 const UPSTREAM = 'https://debridmediamanager.com/api/mcp'
@@ -33,6 +37,49 @@ function presented(request: Request): string {
 		} catch { return '' }
 	}
 	return request.headers.get('x-api-key') ?? ''
+}
+
+// Cloudflare Access: when ACCESS_TEAM_DOMAIN and ACCESS_AUD are set, a request that carries a valid
+// Cf-Access-Jwt-Assertion is accepted too. Cloudflare Access runs the OAuth flow (Managed OAuth) and
+// signs this JWT; the Worker only verifies it against Cloudflare's published keys.
+type Jwk = JsonWebKey & { kid?: string }
+let jwks: { team: string; keys: Jwk[]; fetchedAt: number } | undefined
+
+async function accessKeys(team: string, refresh: boolean): Promise<Jwk[]> {
+	if (!refresh && jwks && jwks.team === team && Date.now() - jwks.fetchedAt < 3_600_000) return jwks.keys
+	const response = await fetch(`https://${team}/cdn-cgi/access/certs`)
+	if (!response.ok) return jwks?.team === team ? jwks.keys : []
+	const keys = ((await response.json()) as { keys?: Jwk[] }).keys ?? []
+	jwks = { team, keys, fetchedAt: Date.now() }
+	return keys
+}
+
+function b64url(value: string): Uint8Array {
+	return Uint8Array.from(atob(value.replace(/-/g, '+').replace(/_/g, '/')), char => char.charCodeAt(0))
+}
+
+async function validAccessJwt(request: Request, env: Env): Promise<boolean> {
+	const token = request.headers.get('cf-access-jwt-assertion')
+	if (!token || !env.ACCESS_TEAM_DOMAIN || !env.ACCESS_AUD) return false
+	try {
+		const [head, body, signature] = token.split('.')
+		if (!head || !body || !signature) return false
+		const header = JSON.parse(new TextDecoder().decode(b64url(head))) as { alg?: string; kid?: string }
+		if (header.alg !== 'RS256' || !header.kid) return false
+		const team = env.ACCESS_TEAM_DOMAIN
+		let key = (await accessKeys(team, false)).find(candidate => candidate.kid === header.kid)
+		if (!key) key = (await accessKeys(team, true)).find(candidate => candidate.kid === header.kid)
+		if (!key) return false
+		const cryptoKey = await crypto.subtle.importKey('jwk', key, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify'])
+		const signed = new TextEncoder().encode(`${head}.${body}`)
+		if (!(await crypto.subtle.verify('RSASSA-PKCS1-v1_5', cryptoKey, b64url(signature), signed))) return false
+		const claims = JSON.parse(new TextDecoder().decode(b64url(body))) as { iss?: string; aud?: string | string[]; exp?: number; nbf?: number }
+		const now = Math.floor(Date.now() / 1000)
+		const audiences = Array.isArray(claims.aud) ? claims.aud : claims.aud ? [claims.aud] : []
+		return claims.iss === `https://${team}` && audiences.includes(env.ACCESS_AUD) && typeof claims.exp === 'number' && claims.exp > now && (claims.nbf === undefined || claims.nbf <= now + 30)
+	} catch {
+		return false
+	}
 }
 
 function json(body: unknown, status = 200, headers: Record<string, string> = {}): Response {
@@ -78,7 +125,7 @@ export default {
 
 		if (!env.MCP_TOKEN || !env.DMM_API_KEY) return json({ error: 'not configured' }, 503)
 		const token = presented(request)
-		if (!token || !(await sameToken(token, env.MCP_TOKEN))) {
+		if (!(await validAccessJwt(request, env)) && (!token || !(await sameToken(token, env.MCP_TOKEN)))) {
 			return json(
 				{ error: 'invalid_token', error_description: 'Send your API key as: Authorization: Bearer <api-key>' },
 				401,
