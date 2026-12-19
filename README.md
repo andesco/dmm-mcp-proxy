@@ -37,12 +37,28 @@ cf workers secrets update TB_KEY --worker dmmmcp --type secret_text --text "$TB_
 
 `MCP_TOKEN` is a long random token that clients send. `RD_KEY` and `AD_KEY` are optional. Secrets survive later deploys. The Worker answers `503` until `MCP_TOKEN` and `DMM_API_KEY` are set.
 
-## OAuth With Cloudflare Access
+## Clients
 
-Some clients, such as ChatGPT connectors, accept only OAuth. Cloudflare Access can run the OAuth flow for a second hostname with [Managed OAuth](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/managed-oauth/), so the Worker needs no OAuth code of its own. The original hostname keeps working with the static token.
+Clients authenticate one of two ways. Both reach the same tools.
+
+### API Key
+
+Muse, Claude Code and any client that can set a request header need only the token. Point them at `https://dmmmcp.<username>.workers.dev/mcp` (or your custom domain) and send `Authorization: Bearer <MCP_TOKEN>`:
+
+```
+claude mcp add --transport http dmm https://dmmmcp.<username>.workers.dev/mcp --header "Authorization: Bearer $MCP_TOKEN"
+```
+
+The token also works as an `x-api-key` header and as HTTP Basic auth (`user:password` as the token). `GET /` and `GET /llms.txt` are public and describe the endpoint. Every DMM tool is passed through, including add and delete.
+
+### OAuth
+
+ChatGPT connectors and Dot accept only OAuth, so they cannot use the token. Cloudflare Access runs the OAuth flow on a second hostname with [Managed OAuth](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/managed-oauth/). The Worker needs no OAuth code and the token hostname keeps working.
+
+Cloudflare Access must already be set up with an identity provider and an Access policy. That is the one prerequisite.
 
 1. Add a second hostname to `domains` in your personal config and deploy.
-2. Create the Access application. Save this as `app.json`, then run `cf zero-trust access applications create --body "$(cat app.json)"`:
+2. Save this as `app.json`, then run `cf zero-trust access applications create --body "$(cat app.json)"`:
 
    ```json
    {"type":"self_hosted","name":"dmm-mcp OAuth","domain":"<oauth.your.domain>","self_hosted_domains":["<oauth.your.domain>"],
@@ -52,10 +68,11 @@ Some clients, such as ChatGPT connectors, accept only OAuth. Cloudflare Access c
       "allowed_uris":["https://chatgpt.com/connector/oauth/*","https://chatgpt.com/connector_platform_oauth_redirect"]}}}
    ```
 
-   Find policy ids with `cf zero-trust access policies list`.
-3. Add two plain variables to the config. They are not secrets: `ACCESS_TEAM_DOMAIN` (`<team>.cloudflareaccess.com`) and `ACCESS_AUD` (the `aud` returned in step 2). Deploy again.
+   Find policy ids with `cf zero-trust access policies list`. Add other clients' callback addresses to `allowed_uris`.
+3. Add two plain variables to the config. They are not secrets: `ACCESS_TEAM_DOMAIN` (`<team>.cloudflareaccess.com`) and `ACCESS_AUD` (the `aud` from step 2). Deploy again.
+4. In the client add a connector for `https://<oauth.your.domain>/mcp` with OAuth authentication and sign in when asked.
 
-The Worker accepts a request on either hostname when it carries the static token or a valid `Cf-Access-Jwt-Assertion` signed by your Access team. Point the connector at `https://<oauth.your.domain>/mcp`.
+The Worker accepts a request on either hostname when it carries the token or a valid `Cf-Access-Jwt-Assertion` signed by your Access team and issued for this application. Anyone your Access policy allows can use the tools, so keep the policy to people you trust.
 
 ## Zone Rules
 
@@ -87,16 +104,6 @@ cf rulesets entrypoint update http_ratelimit -z <zone> --name default --descript
 
 Both calls replace the zone's rules for that phase. Run `cf rulesets entrypoint get <phase> -z <zone>` first and merge any rules already there.
 
-## Connect
-
-Endpoint: `POST https://dmmmcp.<username>.workers.dev/mcp` (Streamable HTTP, no sessions)
-
-```
-claude mcp add --transport http dmm https://dmmmcp.<username>.workers.dev/mcp --header "Authorization: Bearer $MCP_TOKEN"
-```
-
-Use your custom domain instead of `dmmmcp.<username>.workers.dev` if you set one. `GET /` and `GET /llms.txt` are public and describe the endpoint. The token also works as an `x-api-key` header and as HTTP Basic auth (`user:password` as the token). Every DMM tool is passed through, including add and delete.
-
 ## Verify
 
 ```
@@ -108,8 +115,8 @@ curl -s -X POST https://dmmmcp.<username>.workers.dev/mcp -H "Authorization: Bea
 
 ## Security
 
-- The token is the only guard and it can add and delete torrents. Use a long random value.
+- The token and the Access policy are the only guards, and both allow adding and deleting torrents. Use a long random token and a policy limited to you.
 - Tokens are compared in constant time. The Worker does not rate limit, so apply the rate limit rule above.
 - The upstream address is fixed. Clients cannot make the Worker call other hosts.
 - Keys live only in Cloudflare secrets and are never logged or returned.
-- `/.well-known/*` returns `404` because there is no OAuth flow.
+- `/.well-known/*` returns `404` from the Worker. Cloudflare Access serves the OAuth metadata on the OAuth hostname.
