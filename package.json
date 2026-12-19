@@ -1,0 +1,7 @@
+{
+  "name": "dmm-mcp-proxy",
+  "private": true,
+  "type": "module",
+  "scripts": { "deploy": "cf deploy", "deploy:personal": "cf deploy --mode personal --secrets-file .env.secrets" },
+  "devDependencies": { "cf": "^1.2.0", "wrangler": "^4.176.0", "@cloudflare/workers-types": "^5.20260724.1", "typescript": "^5.0.0" }
+}
