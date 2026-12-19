@@ -20,9 +20,19 @@ async function sameToken(a: string, b: string): Promise<boolean> {
 	return diff === 0
 }
 
+/** The credential a client sent: Bearer token, x-api-key, or HTTP Basic (user:password). */
 function presented(request: Request): string {
-	const bearer = /^Bearer\s+(.+)$/i.exec(request.headers.get('authorization') ?? '')
-	return bearer?.[1] ?? request.headers.get('x-api-key') ?? ''
+	const header = request.headers.get('authorization') ?? ''
+	const bearer = /^Bearer\s+(.+)$/i.exec(header)
+	if (bearer) return bearer[1]
+	const basic = /^Basic\s+([A-Za-z0-9+/=_-]+)$/i.exec(header)
+	if (basic) {
+		try {
+			const bytes = Uint8Array.from(atob(basic[1].replace(/-/g, '+').replace(/_/g, '/')), char => char.charCodeAt(0))
+			return new TextDecoder().decode(bytes)
+		} catch { return '' }
+	}
+	return request.headers.get('x-api-key') ?? ''
 }
 
 function json(body: unknown, status = 200, headers: Record<string, string> = {}): Response {
