@@ -9,15 +9,33 @@ Setup uses the [Cloudflare CLI](https://developers.cloudflare.com/), `cf`. Repla
 
 ## Deploy
 
-`cloudflare.config.ts` is a generic template with no account or domain. For your own deployment copy `cloudflare.config.example.ts` to `cloudflare.personal.config.ts` (gitignored) and set `accountId` and `domains`. Then deploy with the `personal` mode:
+Pick one. Both deploy the same Worker.
+
+**Standard config:** `cloudflare.config.ts` is a generic template with no account or domain. It deploys a Worker named `dmmmcp` to `workers.dev`:
 
 ```
-cf deploy --mode personal --secrets-file <file>
+cf deploy
 ```
 
-The secrets are `MCP_TOKEN` (a long random token), `DMM_API_KEY` and `TB_KEY`. `RD_KEY` and `AD_KEY` are optional. Declare each one you use with `bindings.secret()` in the config and put the values in the file you pass with `--secrets-file` (JSON or `.env`).
+**Personal config:** copy `cloudflare.config.example.ts` to `cloudflare.personal.config.ts` (gitignored) and set `accountId` and `domains`. Then deploy with the `personal` mode:
 
-Without `--mode` the template deploys a Worker named `dmmmcp` to `workers.dev`. Its address is `https://dmmmcp.<username>.workers.dev`.
+```
+cf deploy --mode personal
+```
+
+Either way the Worker answers at `https://dmmmcp.<username>.workers.dev` or at your custom domain.
+
+## Secrets
+
+Cloudflare keeps secret values out of config files. After the first deploy set each one with the Cloudflare CLI, `cf`:
+
+```
+cf workers secrets update MCP_TOKEN --worker dmmmcp --type secret_text --text "$MCP_TOKEN"
+cf workers secrets update DMM_API_KEY --worker dmmmcp --type secret_text --text "$DMM_API_KEY"
+cf workers secrets update TB_KEY --worker dmmmcp --type secret_text --text "$TB_KEY"
+```
+
+`MCP_TOKEN` is a long random token that clients send. `RD_KEY` and `AD_KEY` are optional. Secrets survive later deploys. The Worker answers `503` until `MCP_TOKEN` and `DMM_API_KEY` are set.
 
 ## Zone Rules
 

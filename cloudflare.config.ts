@@ -12,8 +12,6 @@ const template: CloudflareConfig = {
 		workersDev: true,
 		observability: { enabled: true },
 		env: {
-			MCP_TOKEN: bindings.secret(),
-			DMM_API_KEY: bindings.secret(),
 		},
 	},
 };
