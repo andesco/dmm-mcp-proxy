@@ -9,12 +9,8 @@ Setup uses the [Cloudflare CLI](https://developers.cloudflare.com/) (`cf`). Repl
 
 ## Files
 
-| File | Tracked | Purpose |
-| --- | :-: | --- |
-| `cloudflare.config.ts` | yes | generic template with no account or domain |
-| `cloudflare.config.example.ts` | yes | copy this to make your own config |
-| `cloudflare.personal.config.ts` | no | your account and domain (gitignored) |
-| `.env.secrets` | no | your secret values (gitignored) |
+- `cloudflare.config.ts` and `cloudflare.config.example.ts` are tracked. The first is a generic template with no account or domain. Copy the second to make your own.
+- `cloudflare.personal.config.ts` and `.env.secrets` are gitignored. They hold your account and domain and your secret values.
 
 ## Deploy
 
