@@ -5,7 +5,7 @@ A single-key front door for the [Debrid Media Manager MCP server](https://github
 > [!IMPORTANT]
 > DMM's MCP server is for DMM sponsors and needs your DMM API key from [gatekeeper](https://gatekeeper.debridmediamanager.com).
 
-Setup uses the [Cloudflare CLI](https://developers.cloudflare.com/) (`cf`). Replace `<…>` placeholders and never commit secrets.
+Setup uses the [Cloudflare CLI](https://developers.cloudflare.com/), `cf`. Replace `<…>` placeholders and never commit secrets.
 
 ## Deploy
 
