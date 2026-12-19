@@ -2,7 +2,7 @@
 
 A single-key front door for the [Debrid Media Manager MCP server](https://github.com/debridmediamanager/debrid-media-manager/blob/main/docs/mcp.md) as a Cloudflare Worker. Clients send one token. The Worker adds your DMM and debrid keys and forwards the request to DMM unchanged.
 
-> [!NOTE]
+> [!IMPORTANT]
 > DMM's MCP server is for DMM sponsors and needs your DMM API key from [gatekeeper](https://gatekeeper.debridmediamanager.com).
 
 ## For Agents
