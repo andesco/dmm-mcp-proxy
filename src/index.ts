@@ -8,7 +8,7 @@ interface Env {
 	TB_KEY?: string
 	RD_KEY?: string
 	AD_KEY?: string
-	/** Comma separated tool names this proxy refuses. Default: delete_torrent. */
+	/** Optional comma separated tool names this proxy refuses. Empty by default: every DMM tool passes through. */
 	BLOCKED_TOOLS?: string
 }
 
@@ -41,7 +41,7 @@ export default {
 
 		const body = request.method === 'POST' ? await request.text() : undefined
 
-		const blocked = new Set((env.BLOCKED_TOOLS ?? 'delete_torrent').split(',').map(name => name.trim()).filter(Boolean))
+		const blocked = new Set((env.BLOCKED_TOOLS ?? '').split(',').map(name => name.trim()).filter(Boolean))
 		if (body && blocked.size) {
 			try {
 				const message = JSON.parse(body) as { id?: unknown; method?: string; params?: { name?: string } }
