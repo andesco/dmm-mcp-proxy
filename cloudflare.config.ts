@@ -1,4 +1,4 @@
-import { bindings, defineConfig, type CloudflareConfig } from "cf/config";
+import { defineConfig, type CloudflareConfig } from "cf/config";
 
 /**
  * Generic template. Your deployment lives in the gitignored
@@ -11,8 +11,6 @@ const template: CloudflareConfig = {
 		entrypoint: "./src/index.ts",
 		workersDev: true,
 		observability: { enabled: true },
-		env: {
-		},
 	},
 };
 

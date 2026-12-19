@@ -1,4 +1,4 @@
-import { bindings, defineConfig } from "cf/config";
+import { defineConfig } from "cf/config";
 
 // Copy to cloudflare.personal.config.ts (gitignored). Deploy with:
 //   cf deploy --mode personal
@@ -12,7 +12,5 @@ export default defineConfig({
 		workersDev: false,
 		domains: ["<your.domain.example>"],
 		observability: { enabled: true },
-		env: {
-		},
 	},
 });
