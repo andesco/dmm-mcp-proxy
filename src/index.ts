@@ -41,10 +41,49 @@ function json(body: unknown, status = 200, headers: Record<string, string> = {})
 
 export default {
 	async fetch(request: Request, env: Env): Promise<Response> {
+		const url = new URL(request.url)
+
+		// Public discovery: an agent that finds the bare domain learns how to connect.
+		if (request.method === 'GET' && (url.pathname === '/' || url.pathname === '/llms.txt')) {
+			const endpoint = `${url.origin}/mcp`
+			if (url.pathname === '/llms.txt') {
+				return new Response([
+					'# DMM MCP',
+					'',
+					'Debrid Media Manager MCP server: search releases, check what is cached and manage Real-Debrid, TorBox or AllDebrid libraries.',
+					'',
+					`Endpoint: POST ${endpoint} (Streamable HTTP, JSON-RPC, no sessions)`,
+					'Auth: Authorization: Bearer <api-key>',
+					'Protocol versions: 2025-11-25, 2025-06-18, 2025-03-26',
+					'',
+					'Claude Code:',
+					`claude mcp add --transport http dmm ${endpoint} --header "Authorization: Bearer $DMM_MCP_KEY"`,
+					'',
+					'Then call tools/list to see every tool.',
+					'',
+				].join('\n'), { headers: { 'content-type': 'text/plain; charset=utf-8' } })
+			}
+			return json({
+				name: 'dmm',
+				description: 'Debrid Media Manager MCP',
+				mcp_endpoint: endpoint,
+				transport: 'streamable-http',
+				protocol_versions: ['2025-11-25', '2025-06-18', '2025-03-26'],
+				auth: { type: 'api_key', header: 'Authorization', scheme: 'Bearer', example: 'Authorization: Bearer <api-key>' },
+				llms_txt: `${url.origin}/llms.txt`,
+			})
+		}
+		// No OAuth here: say so plainly, so a client does not wait for a sign-in flow.
+		if (url.pathname.startsWith('/.well-known/')) return json({ error: 'not_found' }, 404)
+
 		if (!env.MCP_TOKEN || !env.DMM_API_KEY) return json({ error: 'not configured' }, 503)
 		const token = presented(request)
 		if (!token || !(await sameToken(token, env.MCP_TOKEN))) {
-			return json({ error: 'unauthorized' }, 401, { 'www-authenticate': 'Bearer' })
+			return json(
+				{ error: 'invalid_token', error_description: 'Send your API key as: Authorization: Bearer <api-key>' },
+				401,
+				{ 'www-authenticate': 'Bearer realm="dmmmcp"' },
+			)
 		}
 
 		const body = request.method === 'POST' ? await request.text() : undefined
