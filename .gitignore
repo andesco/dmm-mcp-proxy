@@ -1,4 +1,4 @@
 node_modules/
 .cloudflare/
-.env.secrets
+.env*
 cloudflare.personal.config.ts

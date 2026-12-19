@@ -7,26 +7,17 @@ A single-key front door for the [Debrid Media Manager MCP server](https://github
 
 Setup uses the [Cloudflare CLI](https://developers.cloudflare.com/) (`cf`). Replace `<…>` placeholders and never commit secrets.
 
-## Files
-
-- `cloudflare.config.ts` and `cloudflare.config.example.ts` are tracked. The first is a generic template with no account or domain. Copy the second to make your own.
-- `cloudflare.personal.config.ts` and `.env.secrets` are gitignored. They hold your account and domain and your secret values.
-
 ## Deploy
 
-1. `cp cloudflare.config.example.ts cloudflare.personal.config.ts` and set `accountId` and `domains`.
-2. Write `.env.secrets`:
+`cloudflare.config.ts` is a generic template with no account or domain. For your own deployment copy `cloudflare.config.example.ts` to `cloudflare.personal.config.ts` (gitignored) and set `accountId` and `domains`. Then deploy with the `personal` mode:
 
-   ```
-   MCP_TOKEN=<long random token>
-   DMM_API_KEY=<DMM sponsor key>
-   TB_KEY=<TorBox key>
-   ```
+```
+cf deploy --mode personal --secrets-file <file>
+```
 
-   `RD_KEY` and `AD_KEY` are optional. Add `bindings.secret()` entries to the config for every secret you use.
-3. `cf deploy --mode personal --secrets-file .env.secrets`
+The secrets are `MCP_TOKEN` (a long random token), `DMM_API_KEY` and `TB_KEY`. `RD_KEY` and `AD_KEY` are optional. Declare each one you use with `bindings.secret()` in the config and put the values in the file you pass with `--secrets-file` (JSON or `.env`).
 
-Without `--mode` the template deploys a Worker named `dmmmcp` to `workers.dev` with no custom domain: `cf deploy --secrets-file .env.secrets`. Its address is `https://dmmmcp.<username>.workers.dev`.
+Without `--mode` the template deploys a Worker named `dmmmcp` to `workers.dev`. Its address is `https://dmmmcp.<username>.workers.dev`.
 
 ## Zone Rules
 
