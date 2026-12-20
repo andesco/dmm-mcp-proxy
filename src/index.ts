@@ -8,6 +8,9 @@ interface Env {
 	TB_KEY?: string
 	RD_KEY?: string
 	AD_KEY?: string
+	/** Premiumize and Offcloud keys are linked to DMM for search only, like TB_KEY. */
+	PM_KEY?: string
+	OC_KEY?: string
 	/** Cloudflare Access team domain, e.g. myteam.cloudflareaccess.com (plain variable). */
 	ACCESS_TEAM_DOMAIN?: string
 	/** Audience tag of the Access application that fronts the OAuth hostname (plain variable). */
@@ -82,12 +85,48 @@ async function validAccessJwt(request: Request, env: Env): Promise<boolean> {
 	}
 }
 
+// Provider keys DMM can hold for search (cached marking). Real-Debrid and AllDebrid are not linkable.
+const LINKABLE = [['tb', 'TB_KEY'], ['pm', 'PM_KEY'], ['oc', 'OC_KEY']] as const
+const DMM_ORIGIN = 'https://debridmediamanager.com'
+let nextSync = 0
+
+/** DMM shows a stored key as its first and last four characters, when the key is longer than 12. */
+function sameHint(hint: string, key: string): boolean {
+	return key.length > 12 ? hint.startsWith(key.slice(0, 4)) && hint.endsWith(key.slice(-4)) : true
+}
+
+/**
+ * Makes DMM hold the provider keys held here, so search marks what is cached on them.
+ * Authenticates with the DMM key, reads what is linked and writes only a missing or changed
+ * key. Runs at most once an hour (a few seconds after a rate limit) and never throws.
+ */
+async function syncProviderKeys(env: Env): Promise<void> {
+	const wanted = LINKABLE.map(([service, name]) => [service, env[name]?.trim() ?? ''] as const).filter(([, key]) => key)
+	if (!wanted.length || Date.now() < nextSync) return
+	nextSync = Date.now() + 3_600_000
+	const url = `${DMM_ORIGIN}/api/sponsor/provider-key`
+	const headers = { 'content-type': 'application/json', 'x-api-key': env.DMM_API_KEY }
+	try {
+		const list = await fetch(url, { headers })
+		if (list.status === 429) { nextSync = Date.now() + 5_000; return }
+		if (!list.ok) return
+		const linked = ((await list.json()) as { linked?: { service: string; hint: string }[] }).linked ?? []
+		for (const [service, key] of wanted) {
+			if (linked.some(row => row.service === service && sameHint(row.hint, key))) continue
+			const put = await fetch(url, { method: 'POST', headers, body: JSON.stringify({ service, apiKey: key }) })
+			if (put.status === 429) { nextSync = Date.now() + 5_000; return }
+		}
+	} catch {
+		nextSync = Date.now() + 600_000
+	}
+}
+
 function json(body: unknown, status = 200, headers: Record<string, string> = {}): Response {
 	return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...headers } })
 }
 
 export default {
-	async fetch(request: Request, env: Env): Promise<Response> {
+	async fetch(request: Request, env: Env, ctx?: { waitUntil(promise: Promise<unknown>): void }): Promise<Response> {
 		const url = new URL(request.url)
 
 		// Public discovery: an agent that finds the bare domain learns how to connect.
@@ -146,6 +185,7 @@ export default {
 		const protocol = request.headers.get('mcp-protocol-version')
 		if (protocol) headers.set('mcp-protocol-version', protocol)
 
+		if (ctx) ctx.waitUntil(syncProviderKeys(env))
 		const upstream = await fetch(UPSTREAM, { method: request.method, headers, body })
 		const out = new Headers()
 		for (const name of ['content-type', 'mcp-protocol-version', 'retry-after']) {

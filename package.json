@@ -2,6 +2,6 @@
   "name": "dmm-mcp-proxy",
   "private": true,
   "type": "module",
-  "scripts": { "test": "node --experimental-strip-types scripts/access-test.mjs", "deploy": "cf deploy", "deploy:personal": "cf deploy --mode personal" },
+  "scripts": { "test": "node --experimental-strip-types scripts/access-test.mjs && node --experimental-strip-types scripts/sync-test.mjs", "deploy": "cf deploy", "deploy:personal": "cf deploy --mode personal" },
   "devDependencies": { "cf": "^1.2.0", "wrangler": "^4.176.0", "@cloudflare/workers-types": "^5.20260724.1", "typescript": "^5.0.0" }
 }

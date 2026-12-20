@@ -35,7 +35,23 @@ cf workers secrets update DMM_API_KEY --worker dmmmcp --type secret_text --text 
 cf workers secrets update TB_KEY --worker dmmmcp --type secret_text --text "$TB_KEY"
 ```
 
-`MCP_TOKEN` is a long random token that clients send. `RD_KEY` and `AD_KEY` are optional. Secrets survive later deploys. The Worker answers `503` until `MCP_TOKEN` and `DMM_API_KEY` are set.
+`MCP_TOKEN` is a long random token that clients send. Secrets survive later deploys. The Worker answers `503` until `MCP_TOKEN` and `DMM_API_KEY` are set.
+
+Provider keys are secrets too: `TB_KEY` (TorBox), `RD_KEY` (Real-Debrid), `AD_KEY` (AllDebrid), `PM_KEY` (Premiumize) and `OC_KEY` (Offcloud). Managing a library over MCP (list, add, delete and download links) requires at least one of `TB_KEY`, `RD_KEY` or `AD_KEY`, because DMM does not store those keys and the Worker sends the key on every request. Search needs only `DMM_API_KEY`.
+
+When `TB_KEY`, `PM_KEY` or `OC_KEY` is set, the Worker also links it to your DMM account through the DMM API with your DMM key, at most once an hour and only when it is missing or changed. That is what lets search mark releases cached on that provider, so you do not need to link keys on the DMM website. Real-Debrid and AllDebrid availability comes from DMM's own records and needs no link.
+
+To link a key by hand instead, or to check what is linked, call the DMM API with only your DMM key (one call every 2 seconds per address):
+
+```
+curl -X POST https://debridmediamanager.com/api/sponsor/provider-key -H "x-api-key: $DMM_API_KEY" \
+  -H 'Content-Type: application/json' -d '{"service":"tb","apiKey":"'"$TB_KEY"'"}'
+curl https://debridmediamanager.com/api/sponsor/provider-key -H "x-api-key: $DMM_API_KEY"
+curl -X DELETE https://debridmediamanager.com/api/sponsor/provider-key -H "x-api-key: $DMM_API_KEY" \
+  -H 'Content-Type: application/json' -d '{"service":"tb"}'
+```
+
+`service` is `tb`, `pm` or `oc`. A removed key is linked again by the Worker within an hour of the next request.
 
 ## Clients
 
