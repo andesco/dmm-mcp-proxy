@@ -125,6 +125,33 @@ function json(body: unknown, status = 200, headers: Record<string, string> = {})
 	return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...headers } })
 }
 
+/**
+ * One line for the Worker log saying who called and what for: the client's name from `initialize`,
+ * and for a tool call its name and arguments. Anything named like a credential is redacted and
+ * values are cut short. The request itself is forwarded untouched.
+ */
+function auditLine(request: Request, via: 'token' | 'oauth', body: string | undefined): string {
+	const agent = (request.headers.get('user-agent') ?? '').slice(0, 60)
+	const parts: string[] = []
+	try {
+		const parsed = JSON.parse(body ?? 'null')
+		for (const message of Array.isArray(parsed) ? parsed : [parsed]) {
+			if (!message || typeof message !== 'object' || typeof message.method !== 'string') continue
+			if (message.method === 'initialize') {
+				const info = message.params?.clientInfo
+				parts.push(`initialize client=${String(info?.name ?? '?').slice(0, 40)} ${String(info?.version ?? '').slice(0, 20)}`.trim())
+			} else if (message.method === 'tools/call') {
+				const args = Object.entries(message.params?.arguments ?? {}).map(([key, value]) =>
+					`${key}=${/key|token|secret|password|authorization/i.test(key) ? '<redacted>' : String(typeof value === 'object' ? JSON.stringify(value) : value).slice(0, 80)}`)
+				parts.push(`tools/call ${String(message.params?.name ?? '?').slice(0, 60)} ${args.join(' ')}`.trim().slice(0, 400))
+			} else parts.push(message.method.slice(0, 40))
+		}
+	} catch {
+		parts.push('unparsed')
+	}
+	return `mcp via=${via} ua="${agent}" ${parts.join(' | ')}`
+}
+
 export default {
 	async fetch(request: Request, env: Env, ctx?: { waitUntil(promise: Promise<unknown>): void }): Promise<Response> {
 		const url = new URL(request.url)
@@ -164,7 +191,8 @@ export default {
 
 		if (!env.MCP_TOKEN || !env.DMM_API_KEY) return json({ error: 'not configured' }, 503)
 		const token = presented(request)
-		if (!(await validAccessJwt(request, env)) && (!token || !(await sameToken(token, env.MCP_TOKEN)))) {
+		const viaOauth = await validAccessJwt(request, env)
+		if (!viaOauth && (!token || !(await sameToken(token, env.MCP_TOKEN)))) {
 			return json(
 				{ error: 'invalid_token', error_description: 'Send your API key as: Authorization: Bearer <api-key>' },
 				401,
@@ -173,6 +201,7 @@ export default {
 		}
 
 		const body = request.method === 'POST' ? await request.text() : undefined
+		console.log(auditLine(request, viaOauth ? 'oauth' : 'token', body))
 
 		const headers = new Headers({
 			'content-type': request.headers.get('content-type') ?? 'application/json',

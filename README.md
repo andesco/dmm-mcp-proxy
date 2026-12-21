@@ -135,4 +135,5 @@ curl -s -X POST https://dmmmcp.<username>.workers.dev/mcp -H "Authorization: Bea
 - Tokens are compared in constant time. The Worker does not rate limit, so apply the rate limit rule above.
 - The upstream address is fixed. Clients cannot make the Worker call other hosts.
 - Keys live only in Cloudflare secrets and are never logged or returned.
+- Every authorized request writes one line to the Worker log: how the caller signed in (`token` or `oauth`), its user agent, the client name from `initialize`, and for a tool call the tool name and its arguments (anything named like a key, token, secret or password is replaced with `<redacted>`). Read it in the Cloudflare dashboard under the Worker's Logs, or with `cf o11y telemetry query`. It tells you what called, and when, if torrents appear that you did not add.
 - `/.well-known/*` returns `404` from the Worker. Cloudflare Access serves the OAuth metadata on the OAuth hostname.
