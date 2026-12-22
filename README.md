@@ -37,7 +37,10 @@ cf workers secrets update TB_KEY --worker dmmmcp --type secret_text --text "$TB_
 
 `MCP_TOKEN` is a long random token that clients send. Secrets survive later deploys. The Worker answers `503` until `MCP_TOKEN` and `DMM_API_KEY` are set.
 
-Provider keys are secrets too: `TB_KEY` (TorBox), `RD_KEY` (Real-Debrid), `AD_KEY` (AllDebrid), `PM_KEY` (Premiumize) and `OC_KEY` (Offcloud). Managing a library over MCP (list, add, delete and download links) requires at least one of `TB_KEY`, `RD_KEY` or `AD_KEY`, because DMM does not store those keys and the Worker sends the key on every request. Search needs only `DMM_API_KEY`.
+Provider keys are secrets too: `TB_KEY` (TorBox), `RD_KEY` (Real-Debrid), `AD_KEY` (AllDebrid), `PM_KEY` (Premiumize) and `OC_KEY` (Offcloud). Search needs only `DMM_API_KEY`.
+
+> [!IMPORTANT]
+> Saving a debrid key on DMM is not enough to manage a library through this proxy. DMM’s MCP server does not use saved keys for list, add, delete or download links. Set `TB_KEY`, `RD_KEY` or `AD_KEY` as a Cloudflare secret for each library you want to manage, and the Worker sends it with every request.
 
 When `TB_KEY`, `PM_KEY` or `OC_KEY` is set, the Worker also links it to your DMM account through the DMM API with your DMM key, at most once an hour and only when it is missing or changed. That is what lets search mark releases cached on that provider, so you do not need to link keys on the DMM website. Real-Debrid and AllDebrid availability comes from DMM's own records and needs no link.
 
